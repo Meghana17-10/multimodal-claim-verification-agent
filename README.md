@@ -147,7 +147,7 @@ Gemini natively understands Hindi, Spanish, English, and mixed-language text. Th
 
 ---
 
-## Judge Interview Preparation
+## General FAQ's
 
 **Q: Why Gemini Vision over GPT-4V or Claude?**  
 Gemini 2.5 Flash has excellent price/performance for structured output tasks. The free tier is sufficient for this dataset size. Native JSON mode and multimodal input in a single API call simplifies the stack.
