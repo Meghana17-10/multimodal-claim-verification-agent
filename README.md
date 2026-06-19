@@ -26,7 +26,19 @@ source .venv/bin/activate
 pip install -r code/requirements.txt
 ```
 
-### 4. Configure Gemini API key
+### 4. Configure API key
+
+Groq (recommended — faster, free tier):
+```bash
+# Windows PowerShell
+$env:GROQ_API_KEY = "your-groq-key-here"
+
+# macOS / Linux
+export GROQ_API_KEY="your-groq-key-here"
+```
+Get your Groq key at: https://console.groq.com/keys
+
+Gemini (alternative):
 ```bash
 # Windows PowerShell
 $env:GEMINI_API_KEY = "your-api-key-here"
@@ -34,8 +46,7 @@ $env:GEMINI_API_KEY = "your-api-key-here"
 # macOS / Linux
 export GEMINI_API_KEY="your-api-key-here"
 ```
-
-Get your key at: https://aistudio.google.com/app/apikey
+Get your Gemini key at: https://aistudio.google.com/app/apikey
 
 ---
 
@@ -71,13 +82,14 @@ This runs both Strategy A and Strategy B on `dataset/sample_claims.csv`, prints 
 ```
 main.py
   │
-  ├── claim_parser.py        Extract issue/part/multi-issue from conversation (Gemini)
-  │                           + regex-based prompt injection detection
-  │
-  ├── image_analyzer.py      Per-image Gemini Vision analysis → structured JSON
-  │                           (object_type, object_part, issue_type, severity,
-  │                            damage_visible, claimed_part_visible, image_quality,
-  │                            risk_observations)
+  ├── image_analyzer.py      Single VLM call per row:
+  │                           - extracts claim (issue, part, multi-part) from conversation
+  │                           - analyzes all images against the claim
+  │                           - regex-based prompt injection detection
+  │                           → primary_issue, primary_part, additional_issues,
+  │                             per-image: object_part, issue_type, severity,
+  │                             damage_visible, claimed_part_visible, image_quality,
+  │                             risk_observations
   │
   ├── evidence_validator.py  Check image set against evidence_requirements.csv rules
   │                           → evidence_standard_met, evidence_standard_met_reason
@@ -93,7 +105,7 @@ main.py
   │                           + supporting_image_ids, severity
   │
   └── utils.py               CSV loaders, path resolution, output normalization,
-                              Gemini client init
+                              Groq/Gemini client init
 ```
 
 ---
@@ -113,10 +125,10 @@ This hybrid approach achieves higher precision on `contradicted` cases while kee
 
 ### How Prompt Injection is Handled
 **Two-layer defense:**
-1. **Regex layer** (`claim_parser.py`): Catches common patterns in claim text ("ignore previous instructions", "approve this claim", "skip review", etc.) before the text is ever sent to the model.
-2. **VLM observation layer** (`image_analyzer.py`): The image analysis prompt explicitly asks Gemini to report any text instructions visible in the image. Flagged cases receive `text_instruction_present` risk flag.
+1. **Regex layer** (`image_analyzer.py`): Catches common patterns in claim text ("ignore previous instructions", "approve this claim", "skip review", etc.) before the text reaches the model. `injection_detected=true` is passed downstream.
+2. **VLM observation layer** (`image_analyzer.py`): The image analysis prompt explicitly instructs the model to flag any text instructions visible in submitted images. Flagged cases receive `text_instruction_present` risk flag.
 
-In both cases, injection triggers `manual_review_required` flag and the claim is evaluated on visual evidence only — injections never alter the decision.
+In both cases, injection triggers `manual_review_required` and the claim is evaluated on visual evidence only — injections never alter the decision.
 
 ### How Multilingual Claims are Handled
 Gemini natively understands Hindi, Spanish, English, and mixed-language text. The claim parsing prompt is in English but works regardless of the input language because Gemini translates internally. No language detection, no separate translation step. Tested on Hindi (Devanagari and Romanized), Spanish, and Hinglish conversations.
